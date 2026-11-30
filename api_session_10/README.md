@@ -23,7 +23,48 @@ export RATE_LIMIT_STORAGE_URI="redis://localhost:6379/0"
 gunicorn --bind 0.0.0.0:8000 app_secure:app
 ```
 
-Chạy Redis riêng trước khi gọi `POST /items`. Route yêu cầu `Authorization: Bearer <JWT>`; token phải ký HS256 bằng `JWT_SECRET` và có `sub`, `exp`. HTTPS được ép bởi Talisman, nên khi chạy local hãy truy cập qua HTTPS hoặc dùng reverse proxy có TLS.
+Chạy Redis riêng trước khi gọi `POST /items`. Route yêu cầu `Authorization: Bearer <JWT>`; token phải ký HS256 bằng `JWT_SECRET` và có `sub`, `exp`. JSON phải có `name` là chuỗi dài 1–64 ký tự. Endpoint trả `201 {"id": 42, "name": ...}`; dữ liệu mẫu cố định, không ghi vào database. HTTPS được ép bởi Talisman, nên khi chạy local hãy truy cập qua HTTPS hoặc dùng reverse proxy có TLS.
+
+### Tự thử endpoint bằng curl
+
+Đặt `API_URL` thành địa chỉ HTTPS của API. Tạo JWT hợp lệ bằng cùng `JWT_SECRET`:
+
+```bash
+export API_URL="https://api.example.edu"
+TOKEN="$(python - <<'PY'
+import os
+from datetime import datetime, timedelta, timezone
+import jwt
+
+print(jwt.encode(
+    {"sub": "curl-user", "exp": datetime.now(timezone.utc) + timedelta(minutes=5)},
+    os.environ["JWT_SECRET"],
+    algorithm="HS256",
+))
+PY
+)"
+```
+
+```bash
+# Thiếu token: 401
+curl -i -X POST "$API_URL/items" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"book"}'
+
+# Token hợp lệ và JSON hợp lệ: 201
+curl -i -X POST "$API_URL/items" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"book"}'
+
+# Gửi liên tiếp hơn 10 request trong một phút bằng cùng token để nhận 429
+for i in $(seq 1 11); do
+  curl -s -o /dev/null -w "%{http_code}\n" -X POST "$API_URL/items" \
+    -H "Authorization: Bearer $TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{"name":"book"}'
+done
+```
 
 ```bash
 docker build -t flask-api:local .

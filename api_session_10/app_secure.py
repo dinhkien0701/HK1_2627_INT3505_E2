@@ -95,4 +95,9 @@ def rate_limit_exceeded(_error):
 @limiter.limit(os.environ.get("ITEMS_RATE_LIMIT", "10 per minute"))
 @jwt_required
 def create_item():
-    return jsonify(items=[{"id": 1, "name": "demo"}]), 200
+    body = request.get_json(silent=True)
+    name = body.get("name") if isinstance(body, dict) else None
+    if not isinstance(name, str) or not 1 <= len(name) <= 64:
+        return jsonify(error="invalid name"), 400
+
+    return jsonify(id=42, name=name), 201
