@@ -61,15 +61,15 @@ jobs:
 
   deploy:
     needs: publish
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
     permissions:
       contents: read
     steps:
-      - name: Deploy immutable image over SSH
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.PROD_HOST }}
-          username: ${{ secrets.PROD_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          script: /opt/api/deploy.sh ${{ needs.publish.outputs.image }}@${{ needs.publish.outputs.digest }}
+      - name: Skip deployment (demo only)
+        env:
+          IMAGE_REF: ${{ needs.publish.outputs.image }}@${{ needs.publish.outputs.digest }}
+        run: |
+          echo "Deployment skipped; this workflow does not access the Ubuntu host."
+          echo "Published image for demonstration: $IMAGE_REF"
