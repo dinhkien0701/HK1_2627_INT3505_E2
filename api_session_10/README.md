@@ -1,4 +1,4 @@
-# Flask API CI/CD và hardening trên Ubuntu
+# Bài tập về nhà SOA 10
 
 `app.py` cung cấp `GET /healthz` (HTTP 200). `app_secure.py` minh họa bốn lớp bảo vệ cho `POST /items`: secrets cấu hình qua environment, HTTPS/security headers bằng Flask-Talisman, rate limit theo JWT subject hoặc IP qua Redis, và JWT bearer authentication.
 
