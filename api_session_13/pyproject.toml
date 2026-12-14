@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "uetshop-sdk"
+version = "0.1.0"
+description = "Python SDK cho UetShop pricing and usage API"
+requires-python = ">=3.9"
+dependencies = ["requests>=2.31,<3"]
+
+[tool.setuptools.packages.find]
+include = ["uetshop_sdk*"]

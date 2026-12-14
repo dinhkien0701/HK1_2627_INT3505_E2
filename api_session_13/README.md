@@ -1,20 +1,57 @@
-# Pricing and usage API
+# API định giá và SDK Python
 
-Run the API from this directory:
+Project này gồm Flask API ở `app.py` và SDK Python có thể cài bằng `pip` trong
+thư mục `uetshop_sdk/`. SDK yêu cầu Python 3.9 trở lên.
+
+## Cài đặt
+
+Chạy tại thư mục `api_session_13`:
+
+```bash
+python -m pip install -e .
+```
+
+Lệnh này cài SDK cùng thư viện `requests`. Để cài các dependency phục vụ API và
+kiểm thử:
 
 ```bash
 python -m pip install -r requirements.txt
+```
+
+## Chạy API
+
+Mở terminal thứ nhất tại thư mục `api_session_13`:
+
+```bash
 export FLASK_APP=app.py
 flask run --port 5000
 ```
 
-`GET /api/v1/pricing` returns the three pricing tiers and is cacheable for 60
-seconds. `GET /api/v1/usage/<cid>` accepts an optional `tier` query parameter
-(`free` by default) and is never cached. The demo reads call totals from the
-in-memory `CALL_COUNTS` mapping; replace `_call_count` in `app.py` with the
-Redis or database lookup used by a deployed service.
+## Gọi API bằng SDK
 
-Run the tests with:
+Trong terminal thứ hai, tại thư mục `api_session_13`:
+
+```python
+from uetshop_sdk import UetShopClient
+
+client = UetShopClient(api_key="sk_test_demo")
+print(client.pricing())
+print(client.usage("customer-1", tier="free"))
+```
+
+SDK chấp nhận API key bắt đầu bằng `sk_test_` hoặc `sk_live_`, gửi key qua
+header `Authorization: Bearer ...`, và mặc định gọi `http://localhost:5000`.
+Có thể đổi địa chỉ bằng `base`, số lần thử tối đa bằng `retries` và timeout
+bằng `timeout`.
+
+## Retry và lỗi
+
+SDK thử lại tối đa `retries` lần khi nhận HTTP 429 hoặc 5xx, với thời gian chờ
+tăng theo cấp số nhân (tối đa 8 giây). Các lỗi 4xx không được thử lại và được
+ném dưới dạng `APIError`; có thể đọc `code` và `status` từ exception. API ở
+bài 1 là bản minh họa, chưa xác thực API key ở phía server.
+
+## Kiểm thử
 
 ```bash
 python -m pytest -q tests/
