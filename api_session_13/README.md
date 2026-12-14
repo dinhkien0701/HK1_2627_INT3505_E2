@@ -1,35 +1,34 @@
-# API định giá và SDK Python
+# API định giá, SDK Python và analytics
 
-Project này gồm Flask API ở `app.py` và SDK Python có thể cài bằng `pip` trong
-thư mục `uetshop_sdk/`. SDK yêu cầu Python 3.9 trở lên.
+Project gồm Flask API định giá/usage, SDK Python trong `uetshop_sdk/` và
+middleware ghi nhận request vào SQLAlchemy. SDK yêu cầu Python 3.9 trở lên.
 
 ## Cài đặt
 
-Chạy tại thư mục `api_session_13`:
-
-```bash
-python -m pip install -e .
-```
-
-Lệnh này cài SDK cùng thư viện `requests`. Để cài các dependency phục vụ API và
-kiểm thử:
+Tại thư mục `api_session_13`, cài các dependency của API và kiểm thử:
 
 ```bash
 python -m pip install -r requirements.txt
+python -m pip install -e .
 ```
 
 ## Chạy API
 
-Mở terminal thứ nhất tại thư mục `api_session_13`:
+Mở terminal tại thư mục `api_session_13`:
 
 ```bash
 export FLASK_APP=app.py
 flask run --port 5000
 ```
 
-## Gọi API bằng SDK
+Mặc định analytics dùng SQLite trong bộ nhớ. Để lưu sự kiện vào SQLite file
+hoặc cơ sở dữ liệu SQLAlchemy khác, đặt `DATABASE_URL` trước khi chạy, ví dụ:
 
-Trong terminal thứ hai, tại thư mục `api_session_13`:
+```bash
+export DATABASE_URL=sqlite:///api_events.db
+```
+
+## Gọi bằng SDK
 
 ```python
 from uetshop_sdk import UetShopClient
@@ -39,17 +38,43 @@ print(client.pricing())
 print(client.usage("customer-1", tier="free"))
 ```
 
-SDK chấp nhận API key bắt đầu bằng `sk_test_` hoặc `sk_live_`, gửi key qua
-header `Authorization: Bearer ...`, và mặc định gọi `http://localhost:5000`.
-Có thể đổi địa chỉ bằng `base`, số lần thử tối đa bằng `retries` và timeout
-bằng `timeout`.
+SDK gửi API key qua header `Authorization: Bearer ...`. API minh họa hiện chưa
+xác thực key ở phía server.
 
-## Retry và lỗi
+## Analytics
 
-SDK thử lại tối đa `retries` lần khi nhận HTTP 429 hoặc 5xx, với thời gian chờ
-tăng theo cấp số nhân (tối đa 8 giây). Các lỗi 4xx không được thử lại và được
-ném dưới dạng `APIError`; có thể đọc `code` và `status` từ exception. API ở
-bài 1 là bản minh họa, chưa xác thực API key ở phía server.
+Middleware đo thời gian xử lý bằng `time.perf_counter()` và lưu endpoint,
+customer ID, HTTP status, độ trễ (mili giây) cùng thời điểm UTC vào bảng
+`api_events`. Nếu không có `X-Customer-Id`, sự kiện được gán cho `anon`.
+Middleware không lưu URL đầy đủ, nội dung request hay header Authorization.
+Email, Bearer token và key có tiền tố `sk_live_`/`sk_test_` trong
+`X-Customer-Id` được thay bằng `anon`. Metrics và health-check không được ghi
+thành event.
+
+`GET /api/v1/admin/metrics` trả về:
+
+```json
+{
+  "today_calls": 123,
+  "api_mau_30d": 12
+}
+```
+
+`today_calls` là tổng request được ghi nhận từ đầu ngày UTC; `api_mau_30d` là
+số customer ID riêng biệt có hoạt động trong 30 ngày gần nhất, không tính
+`anon`.
+
+## Lưu ý khi đưa lên production
+
+- Đưa thao tác ghi event sang hàng đợi như Celery/RQ để không chặn request.
+- Cân nhắc sampling khi lưu lượng cao; giữ đủ dữ liệu để metrics có ý nghĩa.
+- Chỉ gửi customer ID dạng opaque, không gửi email/PII; không ghi API key,
+  token hay dữ liệu nhạy cảm vào event.
+- Dùng idempotency key cho thao tác tính phí để client retry không tính tiền
+trùng.
+- Bảo vệ endpoint metrics bằng xác thực và phân quyền.
+- Có thể xuất event định kỳ sang data warehouse để phân tích; nếu dùng DB khác
+SQLite, cài thêm driver SQLAlchemy phù hợp.
 
 ## Kiểm thử
 

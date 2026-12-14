@@ -1,4 +1,11 @@
+import os
+
 from flask import Flask, abort, jsonify, request
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from analytics import Base, install_analytics
 
 VERSION = "2026-08-31"
 TIERS = {
@@ -9,6 +16,19 @@ TIERS = {
 CALL_COUNTS = {}
 
 app = Flask(__name__)
+
+database_url = os.environ.get("DATABASE_URL", "sqlite://")
+engine_options = {}
+if database_url in {"sqlite://", "sqlite:///:memory:"}:
+    engine_options = {
+        "connect_args": {"check_same_thread": False},
+        "poolclass": StaticPool,
+    }
+
+engine = create_engine(database_url, **engine_options)
+Base.metadata.create_all(engine)
+db = sessionmaker(bind=engine, expire_on_commit=False)
+install_analytics(app, db)
 
 
 def _call_count(cid):
